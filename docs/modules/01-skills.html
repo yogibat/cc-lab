@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skills · Advanced Labs</title>
+<meta name="cs-module" content="01">
+<meta name="cs-pattern" content="lab">
+<meta name="cs-duration" content="30">
+<link rel="stylesheet" href="../shared/theme.css">
+<link rel="stylesheet" href="../shared/lab.css">
+</head>
+<body data-module="01-skills" data-pattern="lab">
+
+<header class="cs-topbar">
+  <a class="cs-brand" href="../index.html">claude-star · labs</a>
+  <span class="cs-crumb">01-skills.html</span>
+  <button class="cs-toc-toggle" aria-controls="cs-toc" aria-label="Toggle table of contents">☰</button>
+</header>
+
+<nav class="cs-toc" id="cs-toc" aria-hidden="true"></nav>
+
+<main class="lab-body">
+
+  <!-- HERO -->
+  <section class="lab-section lab-hero">
+    <div class="meta-row"><span>module 01</span><span>·</span><span>hands-on lab</span><span>·</span><span>≈30 min</span><span>·</span><span>you build + run one</span></div>
+    <h1>Skills: a <span class="cs-gradient-text">recipe card</span> Claude reads off the shelf.</h1>
+    <p class="lab-tldr">A skill is a folder with one markdown file in it. You don't teach Claude <em>how</em> to do a task every time — you write the steps down once, drop the folder in place, and from then on <strong>Claude pulls the card and follows it.</strong> By the end of this lab you'll have built one, run it, and edited it live.</p>
+  </section>
+
+  <!-- 1. MENTAL MODEL -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">what it is · the mental model</div>
+    <h2>One recipe. Written once. Followed on demand.</h2>
+    <p class="lab-lead">Think of your kitchen. You don't re-derive how to make a roux every time — you keep a recipe card. When a dish needs it, you pull the card and follow the steps. A <strong>skill</strong> is that card for Claude: a named set of instructions it loads <em>only when the task matches</em>, so your everyday prompts stay short.</p>
+
+    <div class="mm-figure">
+      <span class="mm-icon">🗂️</span>
+      <div class="mm-line">your request <span class="arrow">→</span> Claude reads the card's <em>description</em> <span class="arrow">→</span> loads the steps <span class="arrow">→</span> follows them</div>
+      <div class="mm-cap">A skill is just <code>~/.claude/skills/&lt;name&gt;/SKILL.md</code> — a folder and a markdown file. No code, no install, no registry.</div>
+    </div>
+  </section>
+
+  <!-- 2. WHEN TO USE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">when to reach for one</div>
+    <h2>The moment you've explained a task twice.</h2>
+    <p class="lab-lead">If you keep re-typing the same multi-step instructions, that's a skill waiting to be written.</p>
+    <div class="usecases">
+      <div class="usecase"><span class="uc-icon">📝</span><h4>House style for commits</h4><p>"Write the message imperative, &lt;60 chars, explain the why." Capture it once.</p></div>
+      <div class="usecase"><span class="uc-icon">🔍</span><h4>Code review the way your team does it</h4><p>Read CLAUDE.md, diff against main, flag the things a lead would.</p></div>
+      <div class="usecase"><span class="uc-icon">🧪</span><h4>Generate tests your way</h4><p>Find the test file, cover happy path + two edges, run the suite.</p></div>
+      <div class="usecase"><span class="uc-icon">📦</span><h4>Repeatable chores</h4><p>Changelog entries, release notes, ticket triage — anything with fixed steps.</p></div>
+    </div>
+  </section>
+
+  <!-- 3. DON'T CONFUSE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">don't confuse it with…</div>
+    <h2>Skill vs. slash command vs. subagent.</h2>
+    <p class="lab-lead">All three "do a named thing", which is why they blur together. The difference is <em>where they live and what they are</em>.</p>
+    <div class="confuse-grid">
+      <div class="confuse-row head">
+        <div></div><div>what it is</div><div>tell-tale sign</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Skill</div>
+        <div class="confuse-cell this"><span class="confuse-tag">this lab</span>Instructions Claude <strong>reads</strong> — a recipe you wrote.</div>
+        <div class="confuse-cell this"><span class="confuse-tag">lives in</span><code>~/.claude/skills/&lt;name&gt;/SKILL.md</code>. You write &amp; own it.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Slash command</div>
+        <div class="confuse-cell">Built-in session controls (<code>/clear</code>, <code>/cost</code>).</div>
+        <div class="confuse-cell">Ships with Claude Code. You can't add or remove them.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Subagent</div>
+        <div class="confuse-cell">A separate worker with its <strong>own context window</strong> (lab 04).</div>
+        <div class="confuse-cell">Lives in <code>.claude/agents/</code>. Delegated to, runs in isolation.</div>
+      </div>
+    </div>
+    <p class="lab-note">Rule of thumb: a skill is <em>knowledge loaded into the current chat</em>. A subagent is <em>a whole separate chat</em> you hand a job to.</p>
+  </section>
+
+  <!-- 4. ANATOMY -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">basic structure · anatomy</div>
+    <h2>The whole thing is one file.</h2>
+    <p class="lab-lead">A skill is a folder named after the skill, containing a <code>SKILL.md</code>. The top is YAML frontmatter; the body is the steps. Only <code>description</code> really matters — it's what Claude matches your request against.</p>
+    <div class="anatomy">
+      <div class="an-hdr">~/.claude/skills/commit-helper/SKILL.md</div>
+<pre><span class="c">--- &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# frontmatter starts</span>
+<span class="k">name</span>: commit-helper          <span class="c"># optional (defaults to folder name)</span>
+<span class="k">description</span>: <span class="s">Write a clear git commit message and commit staged
+  changes. Use when the user wants to commit.</span>   <span class="c"># ← Claude matches THIS</span>
+<span class="c">---</span>
+<span class="c"># everything below is the recipe Claude follows</span>
+When invoked:
+1. Run `git status` and `git diff --staged` to see what changed.
+2. Summarize the change in one imperative sentence (&lt;60 chars).
+3. Run `git commit` with that message; show `git log -1`.</pre>
+    </div>
+    <p class="lab-note">A skill folder can also bundle helper files (a template, a script) and the SKILL.md can point Claude at them — but the one file above is a complete, working skill.</p>
+  </section>
+
+  <!-- 5. BUILD ONE LIVE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">build one live · follow along</div>
+    <h2>Build a <span class="hot">commit-helper</span> skill, end to end.</h2>
+    <p class="lab-lead">Run each command as you read it. Tick the box when it's done — your progress saves in this browser.</p>
+
+    <div class="lab-exercise">
+      <div class="ex-head">
+        <span class="ex-title">Lab · build + run a skill</span>
+        <span class="lab-progress"><span class="bar"><span data-lab-fill></span></span><span data-lab-progress>0 / 6 steps</span></span>
+      </div>
+
+      <div class="lab-step" data-step="1">
+        <button class="lab-step-check" data-n="1" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Clone the lab sandbox</div>
+          <p>Everything happens in a throwaway clone of the <code>cc-lab</code> repo, so nothing touches real work. (Already cloned it in an earlier lab? This skips re-cloning.)</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>[ -d ~/cc-lab ] || git clone https://github.com/yogibat/cc-lab.git ~/cc-lab
+cd ~/cc-lab</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="2">
+        <button class="lab-step-check" data-n="2" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Create the skill folder</div>
+          <p>Personal skills live under <code>~/.claude/skills/</code>. One folder per skill, named after the skill.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>mkdir -p ~/.claude/skills/commit-helper</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="3">
+        <button class="lab-step-check" data-n="3" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Write the SKILL.md</div>
+          <p>Paste this whole block — it writes the file for you. The <code>description</code> is what Claude reads to decide when to use it.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cat &gt; ~/.claude/skills/commit-helper/SKILL.md &lt;&lt;'EOF'
+---
+name: commit-helper
+description: Write a clear git commit message and commit staged changes. Use when the user wants to commit or asks for a commit message.
+---
+
+When invoked:
+1. Run `git status` and `git diff --staged` to see what is staged.
+2. Summarize the change in ONE imperative sentence under 60 characters.
+3. If the change is non-trivial, add a short body explaining *why*.
+4. Run `git commit` with that message.
+5. Show the result with `git log -1 --stat`.
+EOF</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="4">
+        <button class="lab-step-check" data-n="4" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Start a fresh session &amp; confirm it registered</div>
+          <p>Open Claude Code <em>in the sandbox</em>, then type <code>/</code> and look for <code>commit-helper</code> in the list. Seeing it there is your proof the skill loaded — don't move on until you do.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cd ~/cc-lab &amp;&amp; claude</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>Type <code>/commit</code> — Claude's command menu should autocomplete <code>/commit-helper</code>. If it doesn't appear, fully quit and relaunch <code>claude</code> (skills load when a session starts).</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="5">
+        <button class="lab-step-check" data-n="5" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Run it for real</div>
+          <p>Make a small change, stage it, then invoke the skill <em>by name</em> (explicit beats hoping Claude guesses):</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre># in your shell, make + stage a change
+echo "- tried the commit-helper skill" &gt;&gt; NOTES.md
+git add NOTES.md</pre></div>
+          <p>Then in the Claude session, type:</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>/commit-helper</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>Claude runs <code>git status</code>/<code>git diff --staged</code>, proposes a tidy one-line message, asks to run <code>git commit</code>, and shows <code>git log -1</code>. You just executed your recipe.</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="6">
+        <button class="lab-step-check" data-n="6" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Edit it live &amp; feel the change</div>
+          <p>Open the file, change the rule "under 60 characters" to "under 50 characters and prefix with the file name", save, restart the session, and run <code>/commit-helper</code> again. The behaviour follows the file — that's the whole point.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>open -e ~/.claude/skills/commit-helper/SKILL.md   # or use any editor</pre></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. USE / MAINTAIN -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">use it &amp; maintain it</div>
+    <h2>Living with your skills.</h2>
+    <div class="op-grid">
+      <div class="op-card"><h4>Invoke</h4><p>Explicitly: type <code>/skill-name</code>.</p><p>Or naturally: a request that matches the <code>description</code> ("commit this for me") lets Claude pick it up on its own.</p></div>
+      <div class="op-card"><h4>Edit</h4><p>Just edit <code>SKILL.md</code>. Start a fresh session to be sure the new version is loaded — when in doubt, relaunch.</p></div>
+      <div class="op-card"><h4>Share with the team</h4><p>Put it in <code>.claude/skills/</code> inside the project repo instead of your home folder, and commit it. Now everyone who clones the repo gets the skill.</p></div>
+      <div class="op-card"><h4>Remove</h4><p>Delete the folder: <code>rm -rf ~/.claude/skills/commit-helper</code>. Gone next session.</p></div>
+    </div>
+  </section>
+
+  <!-- 7. GOTCHAS -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">before you go</div>
+    <h2>What trips people up.</h2>
+    <div class="gotchas">
+      <h3>⚠ gotchas</h3>
+      <ul>
+        <li><strong>The description is the trigger.</strong> A vague description means Claude won't know when to use the skill. Write it as "Do X. Use when the user wants Y."</li>
+        <li><strong>Skills are instructions, not magic.</strong> If the steps in SKILL.md are fuzzy, the behaviour is fuzzy. Garbage recipe, garbage dish.</li>
+        <li><strong>Name it in your prompt when demoing.</strong> Auto-matching is real but fuzzy. <code>/skill-name</code> is reliable — use that live.</li>
+        <li><strong>It's a folder, not a file.</strong> <code>~/.claude/skills/commit-helper/SKILL.md</code> — the folder is the skill; the file must be named <code>SKILL.md</code>.</li>
+        <li><strong>Not a slash command.</strong> <code>/clear</code> is built in; <code>/commit-helper</code> is your skill. Different lifecycles, same menu.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="cs-bottomnav">
+  <a class="cs-prev" href="../index.html">← Hub</a>
+  <a class="cs-hub" href="../index.html">Labs Hub</a>
+  <a class="cs-next" href="./02-mcp.html">02 · MCP →</a>
+</footer>
+
+<script src="../shared/shell.js"></script>
+</body>
+</html>

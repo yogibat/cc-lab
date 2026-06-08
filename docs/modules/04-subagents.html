@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subagents · Advanced Labs</title>
+<meta name="cs-module" content="04">
+<meta name="cs-pattern" content="lab">
+<meta name="cs-duration" content="30">
+<link rel="stylesheet" href="../shared/theme.css">
+<link rel="stylesheet" href="../shared/lab.css">
+<style>
+  .desks { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--cs-step-3); align-items: stretch; margin-top: var(--cs-step-3); }
+  .desk { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-radius); padding: var(--cs-step-4); }
+  .desk.main { border-color: var(--cs-accent); }
+  .desk h4 { font-family: var(--cs-font-mono); font-size: 0.84rem; color: var(--cs-text-bright); margin-bottom: 6px; }
+  .desk .ctx { font-family: var(--cs-font-mono); font-size: 0.68rem; color: var(--cs-text-muted); margin-bottom: var(--cs-step-2); }
+  .desk p { font-size: 0.82rem; color: var(--cs-text-dim); margin: 0; line-height: 1.5; }
+  .desk-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--cs-font-mono); font-size: 0.66rem; color: var(--cs-accent); gap: 6px; }
+  .desk-mid .a { font-size: 1.3rem; }
+  @media (max-width: 720px){ .desks { grid-template-columns: 1fr; } .desk-mid { flex-direction: row; } }
+</style>
+</head>
+<body data-module="04-subagents" data-pattern="lab">
+
+<header class="cs-topbar">
+  <a class="cs-brand" href="../index.html">claude-star · labs</a>
+  <span class="cs-crumb">04-subagents.html</span>
+  <button class="cs-toc-toggle" aria-controls="cs-toc" aria-label="Toggle table of contents">☰</button>
+</header>
+
+<nav class="cs-toc" id="cs-toc" aria-hidden="true"></nav>
+
+<main class="lab-body">
+
+  <!-- HERO -->
+  <section class="lab-section lab-hero">
+    <div class="meta-row"><span>module 04</span><span>·</span><span>hands-on lab</span><span>·</span><span>≈30 min</span><span>·</span><span>build a code-reviewer</span></div>
+    <h1>Subagents: a <span class="cs-gradient-text">specialist coworker</span> with their own desk.</h1>
+    <p class="lab-tldr">When you hand a job to a colleague, they go off and work at <em>their own desk</em>, then bring back the result — your desk stays clear. <strong>A subagent is exactly that: a separate Claude with its own context window, its own instructions, and its own tools.</strong> You delegate; it works in isolation; only the summary comes back. In this lab you'll build a code-reviewer and turn it loose.</p>
+  </section>
+
+  <!-- 1. MENTAL MODEL -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">what it is · the mental model</div>
+    <h2>Delegation, with a clean desk.</h2>
+    <p class="lab-lead">Your main session has one context window — its memory fills as you work. A <strong>subagent</strong> is a fresh worker you delegate to: it gets a clean context, does the job (reading dozens of files if it must), and returns just the answer. All that intermediate noise never lands on your desk, so your main session stays focused.</p>
+
+    <div class="desks">
+      <div class="desk main">
+        <h4>You (main session)</h4>
+        <div class="ctx">context: your task</div>
+        <p>"Review the changes." Hands the job off and waits.</p>
+      </div>
+      <div class="desk-mid">
+        <span class="a">→</span>
+        <span>delegate</span>
+        <span class="a">←</span>
+        <span>summary only</span>
+      </div>
+      <div class="desk">
+        <h4>code-reviewer (subagent)</h4>
+        <div class="ctx">context: its own, fresh</div>
+        <p>Runs git diff, reads files, forms findings — in isolation — and reports back.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. WHEN TO USE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">when to reach for one</div>
+    <h2>When a job is big, repeatable, or context-hungry.</h2>
+    <div class="usecases">
+      <div class="usecase"><span class="uc-icon">🔍</span><h4>Code review</h4><p>A dedicated reviewer with a strict prompt and read-only tools — what we build today.</p></div>
+      <div class="usecase"><span class="uc-icon">🧭</span><h4>Exploration / research</h4><p>"Find everywhere we call the billing API." It reads 40 files; your main desk sees one tidy answer.</p></div>
+      <div class="usecase"><span class="uc-icon">🐞</span><h4>Debugging</h4><p>A debugger that reproduces, traces, and reports — without flooding your session with logs.</p></div>
+      <div class="usecase"><span class="uc-icon">🧱</span><h4>Specialised roles</h4><p>Test-writer, doc-writer, security-reviewer — each with its own voice and tool set.</p></div>
+    </div>
+  </section>
+
+  <!-- 3. DON'T CONFUSE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">don't confuse it with…</div>
+    <h2>Subagent vs. skill.</h2>
+    <p class="lab-lead">This is <em>the</em> confusion. Both are markdown with a <code>name</code> and <code>description</code>. The difference: a skill is <strong>knowledge loaded into your current chat</strong>; a subagent is <strong>a whole separate chat</strong> you delegate to.</p>
+    <div class="confuse-grid">
+      <div class="confuse-row head"><div></div><div>what it is</div><div>tell-tale sign</div></div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Subagent</div>
+        <div class="confuse-cell this"><span class="confuse-tag">this lab</span>A separate worker with its <strong>own context window</strong> &amp; tools.</div>
+        <div class="confuse-cell this"><span class="confuse-tag">lives in</span><code>.claude/agents/&lt;name&gt;.md</code>. Delegated to; returns a summary.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Skill</div>
+        <div class="confuse-cell">Instructions loaded into the <em>current</em> session (lab 01).</div>
+        <div class="confuse-cell"><code>~/.claude/skills/&lt;name&gt;/SKILL.md</code>. No new context window.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">MCP</div>
+        <div class="confuse-cell">New tools/capabilities (lab 02).</div>
+        <div class="confuse-cell"><code>mcp__server__tool</code>. A subagent can be <em>given</em> these.</div>
+      </div>
+    </div>
+    <p class="lab-note">They stack: a subagent can be handed skills and MCP tools. Subagent = the worker; skill = the instructions in their hand; MCP = the tools on their bench.</p>
+  </section>
+
+  <!-- 4. ANATOMY -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">basic structure · anatomy</div>
+    <h2>One markdown file: frontmatter + a system prompt.</h2>
+    <p class="lab-lead">The frontmatter declares who the agent is and what it's allowed to touch. The body <em>is</em> the agent's system prompt — it's how the worker thinks.</p>
+    <div class="anatomy">
+      <div class="an-hdr">.claude/agents/code-reviewer.md</div>
+<pre><span class="c">---</span>
+<span class="k">name</span>: code-reviewer
+<span class="k">description</span>: <span class="s">Reviews code changes for bugs and style. Use when
+  the user asks for a code review.</span>      <span class="c"># ← when Claude delegates here</span>
+<span class="k">tools</span>: <span class="s">Read, Grep, Glob, Bash</span>      <span class="c"># read-only set: it reviews, never edits</span>
+<span class="k">model</span>: <span class="s">sonnet</span>                     <span class="c"># optional model override</span>
+<span class="c">---</span>
+<span class="c"># everything below is the agent's system prompt</span>
+You are a senior code reviewer. When invoked:
+1. Run `git diff` to see what changed.
+2. Review for bugs, edge cases, naming, conventions.
+3. Report findings as `file:line — issue — why — fix`, worst first.
+You only review. You never edit files.</pre>
+    </div>
+    <p class="lab-note">Required: <code>name</code> and <code>description</code>. Optional: <code>tools</code> (omit to inherit all) and <code>model</code>. Leaving <code>tools</code> off the reviewer would let it edit — which we don't want.</p>
+  </section>
+
+  <!-- 5. BUILD ONE LIVE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">build one live · follow along</div>
+    <h2>Build the <span class="hot">code-reviewer</span> subagent, end to end.</h2>
+    <p class="lab-lead">This is the marquee build of the four labs. By the end you'll delegate a real review and watch it run in its own context.</p>
+
+    <div class="lab-exercise">
+      <div class="ex-head">
+        <span class="ex-title">Lab · build + delegate to a subagent</span>
+        <span class="lab-progress"><span class="bar"><span data-lab-fill></span></span><span data-lab-progress>0 / 6 steps</span></span>
+      </div>
+
+      <div class="lab-step" data-step="1">
+        <button class="lab-step-check" data-n="1" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Clone the sandbox &amp; make room</div>
+          <p>Project subagents live under <code>.claude/agents/</code> in the repo — so they ship with the project. (The clone line skips itself if you already have it.)</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>[ -d ~/cc-lab ] || git clone https://github.com/yogibat/cc-lab.git ~/cc-lab
+cd ~/cc-lab &amp;&amp; mkdir -p .claude/agents</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="2">
+        <button class="lab-step-check" data-n="2" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Write the agent definition</div>
+          <p>Paste the whole block. Note the read-only <code>tools</code> list — a reviewer should never edit.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cat &gt; ~/cc-lab/.claude/agents/code-reviewer.md &lt;&lt;'EOF'
+---
+name: code-reviewer
+description: Reviews code changes for bugs, style, and convention violations. Use after writing or changing code, or when the user asks for a code review.
+tools: Read, Grep, Glob, Bash
+model: sonnet
+---
+
+You are a senior code reviewer. When invoked:
+
+1. Run `git diff` to see what changed (or read the files you are pointed at).
+2. Read the surrounding code for context.
+3. Review for: correctness bugs, edge cases, unclear names, missing error
+   handling, and any project conventions in CLAUDE.md.
+4. Report findings as a short list. Each line:
+   `file:line — issue — why it matters — fix`. Order by severity, worst first.
+   Be specific and concise.
+
+You only review. You never edit files.
+EOF</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="3">
+        <button class="lab-step-check" data-n="3" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Look at what you'll have it review</div>
+          <p>The sandbox ships with a small inventory app that has a few <em>deliberate</em> bugs baked in — perfect review fodder. Take a peek:</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cat ~/cc-lab/inventory/store.py</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="4">
+        <button class="lab-step-check" data-n="4" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Start a session &amp; confirm it registered</div>
+          <p>Launch Claude Code in the sandbox, then run <code>/agents</code> and check <code>code-reviewer</code> is listed before relying on it.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cd ~/cc-lab &amp;&amp; claude</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>Type <code>/agents</code> — <code>code-reviewer</code> appears in the list with your description. Not there? Quit and relaunch <code>claude</code>.</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="5">
+        <button class="lab-step-check" data-n="5" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Delegate the review</div>
+          <p>Name the subagent explicitly so the delegation is unmistakable:</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>Use the code-reviewer subagent to review inventory/store.py</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>Claude spins up the subagent (you'll see it run as a separate task), it inspects the file in its own context, and returns a severity-ordered review — catching the mutable default argument, the empty-store divide-by-zero in <code>average_price</code>, the off-by-one in <code>low_stock</code>, and the unvalidated discount. The intermediate work never clutters your main session.</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="6">
+        <button class="lab-step-check" data-n="6" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Tune it &amp; feel the difference</div>
+          <p>Edit <code>code-reviewer.md</code>: add "Also flag any function missing type hints" to the prompt, save, restart the session, and review again. The agent's behaviour follows its file — just like a skill, but running in its own workspace.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>open -e ~/cc-lab/.claude/agents/code-reviewer.md   # or any editor</pre></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. USE / MAINTAIN -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">use it &amp; maintain it</div>
+    <h2>Living with your subagents.</h2>
+    <div class="op-grid">
+      <div class="op-card"><h4>Invoke</h4><p>By name ("use the code-reviewer subagent…") for certainty, or let Claude auto-delegate when a request matches the <code>description</code>.</p></div>
+      <div class="op-card"><h4>Inspect &amp; edit</h4><p><code>/agents</code> lists them. To change behaviour, edit the <code>.md</code> body (its system prompt) and restart the session.</p></div>
+      <div class="op-card"><h4>Pick a scope</h4><p><code>.claude/agents/</code> = shared with the team via the repo · <code>~/.claude/agents/</code> = yours across every project.</p></div>
+      <div class="op-card"><h4>Tune tools &amp; model</h4><p>Tighten <code>tools</code> to least-privilege (a reviewer needs no <code>Write</code>). Set <code>model</code> to trade speed for depth.</p></div>
+    </div>
+  </section>
+
+  <!-- 7. GOTCHAS -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">before you go</div>
+    <h2>What trips people up.</h2>
+    <div class="gotchas">
+      <h3>⚠ gotchas</h3>
+      <ul>
+        <li><strong>It can't see your chat.</strong> A subagent starts fresh — it doesn't inherit your conversation. Give it everything it needs in the request (which files, what to look for).</li>
+        <li><strong>You get the summary, not the work.</strong> The subagent's file reads and tool calls stay in its context; only its final report returns. That's the feature, not a loss.</li>
+        <li><strong>Forgetting to scope tools.</strong> Omit <code>tools</code> and the agent inherits everything — including edit/write. For a reviewer, list read-only tools only.</li>
+        <li><strong>Description drives auto-delegation.</strong> Vague description → Claude won't know to hand off. Say what it does and <em>when</em> to use it.</li>
+        <li><strong>Subagent ≠ skill.</strong> Need a separate, isolated workspace? Subagent. Just need Claude to follow steps in the current chat? Skill.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="cs-bottomnav">
+  <a class="cs-prev" href="./03-hooks.html">← 03 · Hooks</a>
+  <a class="cs-hub" href="../index.html">Labs Hub</a>
+  <a class="cs-next disabled" href="../index.html">Done — back to Hub →</a>
+</footer>
+
+<script src="../shared/shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Hook-generated audit log (built during the Hooks lab)
+.claude/bash-commands.log

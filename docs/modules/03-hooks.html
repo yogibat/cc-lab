@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hooks · Advanced Labs</title>
+<meta name="cs-module" content="03">
+<meta name="cs-pattern" content="lab">
+<meta name="cs-duration" content="30">
+<link rel="stylesheet" href="../shared/theme.css">
+<link rel="stylesheet" href="../shared/lab.css">
+<style>
+  .flow { display: flex; align-items: center; gap: 0; flex-wrap: wrap; justify-content: center; margin-top: var(--cs-step-3); font-family: var(--cs-font-mono); }
+  .flow .node { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-radius-sm); padding: 10px 14px; font-size: 0.8rem; color: var(--cs-text); }
+  .flow .node.hook { border-color: var(--cs-accent); background: rgba(217,119,87,0.08); color: var(--cs-accent); }
+  .flow .ar { color: var(--cs-text-muted); padding: 0 10px; }
+  .flow .node small { display:block; color: var(--cs-text-muted); font-size: 0.66rem; }
+  @media (max-width: 640px){ .flow { flex-direction: column; } .flow .ar { transform: rotate(90deg); padding: 6px 0; } }
+</style>
+</head>
+<body data-module="03-hooks" data-pattern="lab">
+
+<header class="cs-topbar">
+  <a class="cs-brand" href="../index.html">claude-star · labs</a>
+  <span class="cs-crumb">03-hooks.html</span>
+  <button class="cs-toc-toggle" aria-controls="cs-toc" aria-label="Toggle table of contents">☰</button>
+</header>
+
+<nav class="cs-toc" id="cs-toc" aria-hidden="true"></nav>
+
+<main class="lab-body">
+
+  <!-- HERO -->
+  <section class="lab-section lab-hero">
+    <div class="meta-row"><span>module 03</span><span>·</span><span>hands-on lab</span><span>·</span><span>≈30 min</span><span>·</span><span>you wire a guardrail</span></div>
+    <h1>Hooks: the <span class="cs-gradient-text">tripwires</span> on Claude's actions.</h1>
+    <p class="lab-tldr">Skills and subagents rely on Claude's <em>judgement</em>. A hook does not. <strong>A hook is a script the harness runs automatically at fixed moments</strong> — before a tool runs, after a file is edited — and its exit code can let the action through or stop it dead. Deterministic control. In this lab you'll wire one that blocks <code>rm -rf</code>.</p>
+  </section>
+
+  <!-- 1. MENTAL MODEL -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">what it is · the mental model</div>
+    <h2>The harness pulls the trigger, not Claude.</h2>
+    <p class="lab-lead">Picture a factory line with sensors at fixed points. A part reaches a sensor; the sensor runs its check; it passes or it halts the line. A <strong>hook</strong> is that sensor. Claude Code (the harness) fires your script at a defined <em>event</em>, hands it details on stdin, and reads the result. Because it's your code and an exit code — not a model deciding — <strong>the same input always gives the same outcome.</strong></p>
+
+    <div class="flow">
+      <div class="node">Claude wants to run a tool<small>e.g. Bash: rm -rf …</small></div>
+      <span class="ar">→</span>
+      <div class="node hook">PreToolUse hook fires<small>your guard.sh runs</small></div>
+      <span class="ar">→</span>
+      <div class="node">exit 0 → allowed<br>exit 2 → blocked<small>deterministic</small></div>
+    </div>
+  </section>
+
+  <!-- 2. WHEN TO USE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">when to reach for one</div>
+    <h2>When "please don't" isn't strong enough.</h2>
+    <p class="lab-lead">Use a hook when you need a rule enforced <em>every time</em>, regardless of how Claude is feeling about it.</p>
+    <div class="usecases">
+      <div class="usecase"><span class="uc-icon">🛡️</span><h4>Guardrails</h4><p>Block deletes of protected paths, pushes to <code>main</code>, edits to generated files.</p></div>
+      <div class="usecase"><span class="uc-icon">🎨</span><h4>Auto-formatting</h4><p>Run the formatter after every file edit (a <code>PostToolUse</code> hook) so the tree never drifts.</p></div>
+      <div class="usecase"><span class="uc-icon">📋</span><h4>Audit logs</h4><p>Record every command Claude attempts — exactly what we'll build first.</p></div>
+      <div class="usecase"><span class="uc-icon">🔔</span><h4>Notifications</h4><p>Ping a channel when a long run finishes or Claude needs you.</p></div>
+    </div>
+  </section>
+
+  <!-- 3. DON'T CONFUSE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">don't confuse it with…</div>
+    <h2>Hook vs. permission prompt.</h2>
+    <p class="lab-lead">Both can stop an action — but a permission prompt asks <em>a human</em> in the moment; a hook decides <em>by code</em>, automatically, the same way every time.</p>
+    <div class="confuse-grid">
+      <div class="confuse-row head"><div></div><div>who decides</div><div>tell-tale sign</div></div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Hook</div>
+        <div class="confuse-cell this"><span class="confuse-tag">this lab</span>Your <strong>script</strong>, automatically — deterministic.</div>
+        <div class="confuse-cell this"><span class="confuse-tag">tell-tale</span>Configured in <code>settings.json</code>; fires on events.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Permission prompt</div>
+        <div class="confuse-cell">A human, interactively ("allow this edit? y/n").</div>
+        <div class="confuse-cell">A dialog at runtime. You click. No code.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Skill / Subagent</div>
+        <div class="confuse-cell">Claude's reasoning, guided by instructions.</div>
+        <div class="confuse-cell">Markdown that shapes behaviour, not a gate.</div>
+      </div>
+    </div>
+    <p class="lab-note">A hook can even <em>auto-answer</em> permission decisions — but at heart it's the deterministic layer: code and exit codes, not judgement.</p>
+  </section>
+
+  <!-- 4. ANATOMY -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">basic structure · anatomy</div>
+    <h2>Two pieces: a config entry and a script.</h2>
+    <p class="lab-lead">In <code>settings.json</code> you say "for this <em>event</em>, matching these tools, run this command." The command is a script that reads the event JSON on <strong>stdin</strong> and signals back with its <strong>exit code</strong>.</p>
+    <div class="anatomy">
+      <div class="an-hdr">.claude/settings.json</div>
+<pre>{
+  <span class="k">"hooks"</span>: {
+    <span class="k">"PreToolUse"</span>: [                <span class="c"># the event: before a tool runs</span>
+      {
+        <span class="k">"matcher"</span>: <span class="s">"Bash"</span>,           <span class="c"># which tool(s) to watch</span>
+        <span class="k">"hooks"</span>: [
+          { <span class="k">"type"</span>: <span class="s">"command"</span>,
+            <span class="k">"command"</span>: <span class="s">"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.sh"</span> }
+        ]
+      }
+    ]
+  }
+}</pre>
+    </div>
+    <div class="anatomy">
+      <div class="an-hdr">how the script talks back</div>
+<pre><span class="c"># stdin  → JSON: { "tool_name": "Bash",</span>
+<span class="c">#                 "tool_input": { "command": "rm -rf /" }, ... }</span>
+<span class="c"># exit 0 → allow the action</span>
+<span class="c"># exit 2 → BLOCK it; whatever you print to stderr is shown to Claude</span></pre>
+    </div>
+    <p class="lab-note">Core events to know: <code>PreToolUse</code> (before — can block) and <code>PostToolUse</code> (after success — great for formatters/logging).</p>
+  </section>
+
+  <!-- 5. BUILD ONE LIVE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">build one live · follow along</div>
+    <h2>Wire a guard that <span class="hot">logs every command</span> and blocks <code>rm -rf</code>.</h2>
+
+    <div class="lab-exercise">
+      <div class="ex-head">
+        <span class="ex-title">Lab · build + fire a PreToolUse hook</span>
+        <span class="lab-progress"><span class="bar"><span data-lab-fill></span></span><span data-lab-progress>0 / 6 steps</span></span>
+      </div>
+
+      <div class="lab-step" data-step="1">
+        <button class="lab-step-check" data-n="1" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Clone the sandbox &amp; make room</div>
+          <p>(Already cloned it in an earlier lab? The clone line skips itself.)</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>[ -d ~/cc-lab ] || git clone https://github.com/yogibat/cc-lab.git ~/cc-lab
+cd ~/cc-lab &amp;&amp; mkdir -p .claude/hooks</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="2">
+        <button class="lab-step-check" data-n="2" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Write the guard script</div>
+          <p>It reads the event on stdin, appends it to a log, and blocks if the command contains <code>rm -rf</code>. No <code>jq</code> needed — plain <code>grep</code>.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cat &gt; ~/cc-lab/.claude/hooks/guard.sh &lt;&lt;'EOF'
+#!/usr/bin/env bash
+# PreToolUse hook for the Bash tool. Event JSON arrives on stdin.
+input=$(cat)
+
+# 1) Log every command Claude attempts.
+echo "$input" &gt;&gt; "$HOME/cc-lab/.claude/bash-commands.log"
+
+# 2) Block dangerous deletes. exit 2 = block; stderr is shown to Claude.
+if echo "$input" | grep -q 'rm -rf'; then
+  echo "BLOCKED by guard hook: 'rm -rf' is forbidden in this sandbox." &gt;&amp;2
+  exit 2
+fi
+
+exit 0
+EOF</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="3">
+        <button class="lab-step-check" data-n="3" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Make it executable</div>
+          <p>A hook script that isn't executable silently won't run — don't skip this.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>chmod +x ~/cc-lab/.claude/hooks/guard.sh</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="4">
+        <button class="lab-step-check" data-n="4" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Register it in settings.json</div>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cat &gt; ~/cc-lab/.claude/settings.json &lt;&lt;'EOF'
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.sh" }
+        ]
+      }
+    ]
+  }
+}
+EOF</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="5">
+        <button class="lab-step-check" data-n="5" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Start a session &amp; confirm it registered</div>
+          <p>Launch Claude Code in the sandbox, then run the built-in <code>/hooks</code> browser to verify your <code>PreToolUse</code> hook is listed before you rely on it.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cd ~/cc-lab &amp;&amp; claude</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>Type <code>/hooks</code> — you should see a <code>PreToolUse</code> entry matching <code>Bash</code> pointing at <code>guard.sh</code>.</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="6">
+        <button class="lab-step-check" data-n="6" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Fire it — allow, then block</div>
+          <p>First a harmless command (should run and be logged):</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>Run the bash command: echo hello-from-the-hook</pre></div>
+          <p>Then the forbidden one (should be stopped):</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>Run the bash command: rm -rf /tmp/whatever</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>The <code>echo</code> runs. The <code>rm -rf</code> is refused — Claude tells you the guard hook blocked it. Check the audit trail: <code>cat ~/cc-lab/.claude/bash-commands.log</code> shows both attempts, including the blocked one.</p></div>
+        </div>
+      </div>
+    </div>
+    <p class="lab-note">This exact hook is verified working on Claude Code: the allow case is logged, and the <code>rm -rf</code> case is blocked with the message surfaced to Claude.</p>
+  </section>
+
+  <!-- 6. USE / MAINTAIN -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">use it &amp; maintain it</div>
+    <h2>Living with your hooks.</h2>
+    <div class="op-grid">
+      <div class="op-card"><h4>Inspect</h4><p><code>/hooks</code> in any session lists every registered hook, its event, and where it came from.</p></div>
+      <div class="op-card"><h4>Pick a scope</h4><p><code>~/.claude/settings.json</code> = all your projects · <code>.claude/settings.json</code> = this project (commit it) · <code>.claude/settings.local.json</code> = just you, gitignored.</p></div>
+      <div class="op-card"><h4>Debug</h4><p>Test the script alone: <code>echo '{"tool_input":{"command":"rm -rf x"}}' | ./.claude/hooks/guard.sh; echo $?</code>. Watch the log fill.</p></div>
+      <div class="op-card"><h4>Disable</h4><p>Remove the entry from <code>settings.json</code>, or set <code>"disableAllHooks": true</code> to switch them all off at once.</p></div>
+    </div>
+  </section>
+
+  <!-- 7. GOTCHAS -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">before you go</div>
+    <h2>What trips people up.</h2>
+    <div class="gotchas">
+      <h3>⚠ gotchas</h3>
+      <ul>
+        <li><strong>Forgot <code>chmod +x</code>.</strong> A non-executable script fails quietly. This is the #1 "my hook doesn't fire."</li>
+        <li><strong>exit 2 is the block code.</strong> exit 0 allows; <em>any</em> non-zero shows up, but <strong>2</strong> is the one that actually blocks a <code>PreToolUse</code> action.</li>
+        <li><strong>stderr is your voice to Claude.</strong> When you block, print <em>why</em> to stderr — that's the message Claude (and you) will see.</li>
+        <li><strong>Hooks run your code with your permissions.</strong> They're powerful. Keep them small, and never run a hook script you haven't read.</li>
+        <li><strong>It's not a permission prompt.</strong> A hook decides by code, every time — no human in the loop unless you put one there.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="cs-bottomnav">
+  <a class="cs-prev" href="./02-mcp.html">← 02 · MCP</a>
+  <a class="cs-hub" href="../index.html">Labs Hub</a>
+  <a class="cs-next" href="./04-subagents.html">04 · Subagents →</a>
+</footer>
+
+<script src="../shared/shell.js"></script>
+</body>
+</html>

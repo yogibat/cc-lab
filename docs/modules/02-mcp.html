@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MCP · Advanced Labs</title>
+<meta name="cs-module" content="02">
+<meta name="cs-pattern" content="lab">
+<meta name="cs-duration" content="30">
+<link rel="stylesheet" href="../shared/theme.css">
+<link rel="stylesheet" href="../shared/lab.css">
+<style>
+  /* module-specific: the socket / switchboard figure */
+  .socket-stage { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--cs-step-3); align-items: center; margin-top: var(--cs-step-3); }
+  .socket-box { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-radius); padding: var(--cs-step-4); text-align: center; }
+  .socket-box.claude { border-color: var(--cs-accent); }
+  .socket-box .sb-icon { font-size: 2.4rem; display: block; margin-bottom: 8px; }
+  .socket-box h4 { font-family: var(--cs-font-mono); font-size: 0.9rem; color: var(--cs-text-bright); margin-bottom: 4px; }
+  .socket-box p { font-size: 0.78rem; color: var(--cs-text-dim); margin: 0; }
+  .socket-wire { font-family: var(--cs-font-mono); color: var(--cs-accent); font-size: 0.7rem; text-align: center; }
+  .socket-wire .plug { font-size: 1.6rem; display:block; }
+  .socket-servers { display: flex; flex-direction: column; gap: 8px; }
+  .socket-servers .srv { background: var(--cs-bg); border: 1px solid var(--cs-border); border-radius: 6px; padding: 7px 10px; font-family: var(--cs-font-mono); font-size: 0.74rem; color: var(--cs-accent-2); text-align: left; }
+  .socket-servers .srv::before { content: "🔌 "; }
+  @media (max-width: 720px) { .socket-stage { grid-template-columns: 1fr; } .socket-wire { transform: rotate(90deg); } }
+</style>
+</head>
+<body data-module="02-mcp" data-pattern="lab">
+
+<header class="cs-topbar">
+  <a class="cs-brand" href="../index.html">claude-star · labs</a>
+  <span class="cs-crumb">02-mcp.html</span>
+  <button class="cs-toc-toggle" aria-controls="cs-toc" aria-label="Toggle table of contents">☰</button>
+</header>
+
+<nav class="cs-toc" id="cs-toc" aria-hidden="true"></nav>
+
+<main class="lab-body">
+
+  <!-- HERO -->
+  <section class="lab-section lab-hero">
+    <div class="meta-row"><span>module 02</span><span>·</span><span>hands-on lab</span><span>·</span><span>≈30 min</span><span>·</span><span>you plug in a real server</span></div>
+    <h1>MCP: the <span class="cs-gradient-text">power outlets</span> that give Claude new tools.</h1>
+    <p class="lab-tldr">Out of the box Claude can read files and run shell commands. <strong>MCP (Model Context Protocol) is how you give it more</strong> — a database it can query, GitHub it can open PRs on, a browser it can drive. Each MCP server is a new outlet; plugging one in adds a set of tools Claude can call. In this lab you'll plug in a real one.</p>
+  </section>
+
+  <!-- 1. MENTAL MODEL -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">what it is · the mental model</div>
+    <h2>Claude is the appliance. MCP servers are the outlets.</h2>
+    <p class="lab-lead">An appliance can only do what it's plugged into. Claude on its own has a fixed set of tools. An <strong>MCP server</strong> is a standard socket: plug it in and Claude gains whatever that server exposes — query rows, send a Slack message, fetch a URL. The protocol is the <em>shape of the plug</em>, so any server fits any client.</p>
+
+    <div class="socket-stage">
+      <div class="socket-box claude">
+        <span class="sb-icon">🤖</span>
+        <h4>Claude Code</h4>
+        <p>can call any tool that's plugged in</p>
+      </div>
+      <div class="socket-wire"><span class="plug">🔌→</span>MCP<br>protocol</div>
+      <div class="socket-servers">
+        <div class="srv">filesystem → read_file, list_dir</div>
+        <div class="srv">github → create_pr, list_issues</div>
+        <div class="srv">postgres → query, describe_table</div>
+      </div>
+    </div>
+    <p class="lab-note">When a server is plugged in, its tools appear to Claude with a predictable name: <code>mcp__&lt;server&gt;__&lt;tool&gt;</code> — e.g. <code>mcp__fs__read_file</code>. That prefix is how you know a capability came from MCP.</p>
+  </section>
+
+  <!-- 2. WHEN TO USE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">when to reach for one</div>
+    <h2>When the job lives <em>outside</em> the file tree.</h2>
+    <p class="lab-lead">If Claude needs to touch a system it can't reach with plain file + shell tools, there's probably an MCP server for it.</p>
+    <div class="usecases">
+      <div class="usecase"><span class="uc-icon">🗄️</span><h4>Databases</h4><p>"Show me the 10 slowest queries" — Claude queries Postgres directly instead of you pasting rows.</p></div>
+      <div class="usecase"><span class="uc-icon">🐙</span><h4>GitHub / Jira</h4><p>Open PRs, read issues, move tickets — without leaving the session.</p></div>
+      <div class="usecase"><span class="uc-icon">🌐</span><h4>The web &amp; browsers</h4><p>Fetch a page, or drive a real browser to reproduce a bug.</p></div>
+      <div class="usecase"><span class="uc-icon">🏢</span><h4>Internal systems</h4><p>Your company's own services, wrapped once as a server, reusable by everyone.</p></div>
+    </div>
+  </section>
+
+  <!-- 3. DON'T CONFUSE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">don't confuse it with…</div>
+    <h2>MCP adds <em>tools</em>. Skills add <em>instructions</em>.</h2>
+    <p class="lab-lead">This is the one to keep straight: MCP changes <strong>what Claude can do</strong>; a skill changes <strong>how Claude does what it already can</strong>.</p>
+    <div class="confuse-grid">
+      <div class="confuse-row head"><div></div><div>what it gives you</div><div>tell-tale sign</div></div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">MCP</div>
+        <div class="confuse-cell this"><span class="confuse-tag">this lab</span>New <strong>capabilities</strong> — tools that reach outside systems.</div>
+        <div class="confuse-cell this"><span class="confuse-tag">tell-tale</span>Tools named <code>mcp__server__tool</code>. Added with <code>claude mcp add</code>.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Skill</div>
+        <div class="confuse-cell">A recipe — guidance for a task Claude can already do (lab 01).</div>
+        <div class="confuse-cell">A folder of markdown. Adds no new tools.</div>
+      </div>
+      <div class="confuse-row">
+        <div class="confuse-cell lead-cell">Hook</div>
+        <div class="confuse-cell">Deterministic control over the flow (lab 03).</div>
+        <div class="confuse-cell">A script that fires on events. Doesn't add tools.</div>
+      </div>
+    </div>
+    <p class="lab-note">A skill can <em>tell</em> Claude to use an MCP tool — they compose. But only MCP gives the tool in the first place.</p>
+  </section>
+
+  <!-- 4. ANATOMY -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">basic structure · anatomy</div>
+    <h2>One command writes one config entry.</h2>
+    <p class="lab-lead">You add a server with <code>claude mcp add</code>. A <strong>stdio</strong> server is just a local program Claude launches and talks to. The <code>--</code> is the famous gotcha: everything after it is the command to run.</p>
+    <div class="anatomy">
+      <div class="an-hdr">the command, decoded</div>
+<pre><span class="k">claude mcp add</span> <span class="c"># the subcommand</span>
+  <span class="k">--scope</span> <span class="s">project</span>            <span class="c"># where to save it (local | user | project)</span>
+  <span class="k">--transport</span> <span class="s">stdio</span>         <span class="c"># a local program (vs http for a URL)</span>
+  <span class="s">fs</span>                        <span class="c"># the name → tools become mcp__fs__*</span>
+  <span class="k">--</span>                        <span class="c"># ← everything AFTER this is the program</span>
+  <span class="f">npx -y @modelcontextprotocol/server-filesystem ~/cc-lab</span></pre>
+    </div>
+    <p class="lab-lead" style="margin-top: var(--cs-step-3)">With <code>--scope project</code> it lands in a <code>.mcp.json</code> at the project root — a file you can commit so your whole team gets the same server:</p>
+    <div class="anatomy">
+      <div class="an-hdr">~/cc-lab/.mcp.json</div>
+<pre>{
+  <span class="k">"mcpServers"</span>: {
+    <span class="k">"fs"</span>: {
+      <span class="k">"type"</span>: <span class="s">"stdio"</span>,
+      <span class="k">"command"</span>: <span class="s">"npx"</span>,
+      <span class="k">"args"</span>: [<span class="s">"-y"</span>, <span class="s">"@modelcontextprotocol/server-filesystem"</span>, <span class="s">"~/cc-lab"</span>]
+    }
+  }
+}</pre>
+    </div>
+  </section>
+
+  <!-- 5. BUILD ONE LIVE -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">build one live · follow along</div>
+    <h2>Plug in a real <span class="hot">filesystem</span> server.</h2>
+    <p class="lab-lead">We'll give Claude a sandboxed filesystem server scoped to <code>~/cc-lab</code> — safe, no login, nothing else on your machine exposed.</p>
+
+    <div class="lab-exercise">
+      <div class="ex-head">
+        <span class="ex-title">Lab · add + use an MCP server</span>
+        <span class="lab-progress"><span class="bar"><span data-lab-fill></span></span><span data-lab-progress>0 / 6 steps</span></span>
+      </div>
+
+      <div class="lab-step" data-step="1">
+        <button class="lab-step-check" data-n="1" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Clone the sandbox &amp; warm the download</div>
+          <p>Clone the repo, then warm the <code>npx</code> cache <em>now</em> so the live step is instant — let it print its startup line, then press <span class="cs-kbd">Ctrl-C</span>.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>[ -d ~/cc-lab ] || git clone https://github.com/yogibat/cc-lab.git ~/cc-lab
+npx -y @modelcontextprotocol/server-filesystem ~/cc-lab   # Ctrl-C after it starts</pre></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="2">
+        <button class="lab-step-check" data-n="2" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Add the server (mind the <code>--</code>)</div>
+          <p>The allowed-directory argument <code>~/cc-lab</code> is required — without it the server exposes nothing.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cd ~/cc-lab
+claude mcp add --scope project --transport stdio fs -- npx -y @modelcontextprotocol/server-filesystem ~/cc-lab</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>You should see <code>Added stdio MCP server fs … to project config</code> and <code>File modified: …/.mcp.json</code>.</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="3">
+        <button class="lab-step-check" data-n="3" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Confirm it from the CLI</div>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>claude mcp list</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p><code>fs</code> appears in the list. (It may say <code>⏸ Pending approval</code> — that's expected for a project-scoped server; you'll approve it next.)</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="4">
+        <button class="lab-step-check" data-n="4" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Start a session &amp; approve it</div>
+          <p>Because <code>.mcp.json</code> could come from someone else's repo, Claude Code asks before trusting it. Launch a session in the sandbox and approve <code>fs</code> when prompted.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>cd ~/cc-lab &amp;&amp; claude</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>On start you're asked to approve the project MCP server <code>fs</code> — say yes. (No prompt? It may already be trusted — continue.)</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="5">
+        <button class="lab-step-check" data-n="5" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">See the tools it added</div>
+          <p>Inside the session, run the built-in command:</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>/mcp</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p><code>fs</code> shows as connected, and you can see its tools (<code>read_file</code>, <code>list_directory</code>, …) — these are the <code>mcp__fs__*</code> capabilities Claude just gained.</p></div>
+        </div>
+      </div>
+
+      <div class="lab-step" data-step="6">
+        <button class="lab-step-check" data-n="6" aria-label="mark step done"></button>
+        <div class="ls-body">
+          <div class="ls-title">Make Claude use it</div>
+          <p>Ask for something that needs the server. Watch the tool calls — they'll be <code>mcp__fs__…</code>, not the ordinary Read tool.</p>
+          <div class="cmd"><button class="cs-copy">copy</button><pre>Using the fs MCP tools, list the files in this directory and show me the contents of inventory/store.py.</pre></div>
+          <div class="lab-checkpoint"><div class="cp-label">checkpoint</div><p>Claude calls <code>mcp__fs__list_directory</code> and <code>mcp__fs__read_file</code> and reports back. You've now connected Claude to a tool it didn't have an hour ago.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. USE / MAINTAIN -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">use it &amp; maintain it</div>
+    <h2>Living with your servers.</h2>
+    <div class="op-grid">
+      <div class="op-card"><h4>Inspect</h4><p><code>claude mcp list</code> (health of all) · <code>claude mcp get fs</code> (one server's details &amp; scope) · <code>/mcp</code> inside a session.</p></div>
+      <div class="op-card"><h4>Pick a scope</h4><p><code>local</code> = just you, this project · <code>user</code> = you, everywhere · <code>project</code> = shared via <code>.mcp.json</code> in the repo.</p></div>
+      <div class="op-card"><h4>Remove</h4><p><code>claude mcp remove fs -s project</code>. The <code>-s</code> must match the scope you added it with.</p></div>
+      <div class="op-card"><h4>Auth'd servers</h4><p>Real servers (GitHub, Slack) need a token or OAuth. Add with <code>--header</code> / env vars, then run <code>/mcp</code> to complete login.</p></div>
+    </div>
+  </section>
+
+  <!-- 7. GOTCHAS -->
+  <section class="lab-section">
+    <div class="lab-eyebrow">before you go</div>
+    <h2>What trips people up.</h2>
+    <div class="gotchas">
+      <h3>⚠ gotchas</h3>
+      <ul>
+        <li><strong>Forgetting the <code>--</code>.</strong> Everything after <code>--</code> is the server's launch command. Drop it and the CLI tries to read the server's flags as its own.</li>
+        <li><strong>No allowed directory = no tools.</strong> The filesystem server needs a path argument (<code>~/cc-lab</code>) or it serves nothing.</li>
+        <li><strong>Project servers need approval.</strong> A <code>.mcp.json</code> from a repo is untrusted until you approve it in-session — that's a safety feature, not a bug.</li>
+        <li><strong>Scope mismatch on remove.</strong> <code>claude mcp remove</code> needs the same <code>-s</code> scope you added with, or it won't find the server.</li>
+        <li><strong>MCP ≠ skill.</strong> If you want Claude to <em>reach</em> a new system, it's MCP. If you want to shape how it behaves, it's a skill.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer class="cs-bottomnav">
+  <a class="cs-prev" href="./01-skills.html">← 01 · Skills</a>
+  <a class="cs-hub" href="../index.html">Labs Hub</a>
+  <a class="cs-next" href="./03-hooks.html">03 · Hooks →</a>
+</footer>
+
+<script src="../shared/shell.js"></script>
+</body>
+</html>

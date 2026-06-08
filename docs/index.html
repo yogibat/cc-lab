@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Star Program — Advanced Labs</title>
+<meta name="cs-module" content="hub">
+<link rel="stylesheet" href="./shared/theme.css">
+<link rel="stylesheet" href="./shared/lab.css">
+<style>
+  .hub-hero {
+    min-height: calc(100vh - var(--cs-topbar-h) - var(--cs-bottomnav-h));
+    display: flex; flex-direction: column; justify-content: center;
+    padding: var(--cs-step-5) 0;
+  }
+  .hub-hero .eyebrow { font-family: var(--cs-font-mono); font-size: 0.85rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--cs-accent); margin-bottom: var(--cs-step-3); }
+  .hub-hero h1 { font-size: clamp(2.4rem, 7vw, 4.6rem); line-height: 1.02; margin-bottom: var(--cs-step-4); font-weight: 700; letter-spacing: -0.03em; }
+  .hub-hero .sub { font-size: 1.2rem; color: var(--cs-text-dim); max-width: 60ch; margin-bottom: var(--cs-step-5); line-height: 1.55; }
+  .hub-hero .cta { display: inline-flex; align-items: center; gap: 12px; background: var(--cs-grad-primary); color: white; text-decoration: none; padding: 14px 28px; border-radius: var(--cs-radius); font-weight: 500; box-shadow: var(--cs-shadow-lift); transition: var(--cs-transition); width: fit-content; }
+  .hub-hero .cta:hover { transform: translateY(-2px); }
+  .hub-hero .meta { margin-top: var(--cs-step-4); display: flex; gap: var(--cs-step-3); flex-wrap: wrap; font-family: var(--cs-font-mono); font-size: 0.8rem; color: var(--cs-text-dim); letter-spacing: 0.05em; }
+
+  .hub-section { padding: var(--cs-step-5) 0; border-top: 1px solid var(--cs-border); }
+  .hub-section h2 { display: flex; align-items: baseline; gap: var(--cs-step-3); margin-bottom: var(--cs-step-2); font-size: 1.5rem; }
+  .hub-section .phase { font-family: var(--cs-font-mono); font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--cs-text-dim); font-weight: 400; }
+  .hub-section .lede { color: var(--cs-text-dim); max-width: 64ch; margin-bottom: var(--cs-step-4); line-height: 1.6; }
+
+  .hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--cs-step-3); }
+  .hub-card { background: var(--cs-surface); border: 1px solid var(--cs-border); border-radius: var(--cs-radius); padding: var(--cs-step-4); text-decoration: none; color: var(--cs-text); transition: var(--cs-transition); display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  .hub-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--cs-grad-primary); opacity: 0.3; transition: opacity var(--cs-transition); }
+  .hub-card:hover { border-color: var(--cs-accent); transform: translateY(-3px); box-shadow: var(--cs-shadow-lift); }
+  .hub-card:hover::before { opacity: 1; }
+  .hub-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--cs-step-2); }
+  .hub-card-num { font-family: var(--cs-font-mono); font-size: 0.95rem; font-weight: 600; color: var(--cs-accent); letter-spacing: 0.05em; }
+  .hub-card-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--cs-border); }
+  .hub-card.cs-complete .hub-card-dot { background: var(--cs-good); border-color: var(--cs-good); }
+  .hub-card .ico { font-size: 1.8rem; margin-bottom: var(--cs-step-2); }
+  .hub-card h3 { font-size: 1.15rem; color: var(--cs-text-bright); margin-bottom: var(--cs-step-2); font-weight: 600; }
+  .hub-card .desc { font-size: 0.9rem; color: var(--cs-text-dim); line-height: 1.55; flex: 1; }
+  .hub-card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: var(--cs-step-3); padding-top: var(--cs-step-2); border-top: 1px solid var(--cs-border); }
+  .hub-card-foot .min { font-family: var(--cs-font-mono); font-size: 0.72rem; color: var(--cs-text-dim); letter-spacing: 0.08em; }
+
+  .hub-extras { padding: var(--cs-step-4) 0 var(--cs-step-5); border-top: 1px solid var(--cs-border); }
+  .hub-extras h2 { font-size: 1.1rem; margin-bottom: var(--cs-step-3); color: var(--cs-text-dim); font-weight: 500; }
+  .hub-extras .extra-list { display: flex; flex-wrap: wrap; gap: var(--cs-step-3); }
+  .hub-extras a { color: var(--cs-text); text-decoration: none; font-size: 0.9rem; padding: 10px 18px; border: 1px solid var(--cs-border); border-radius: var(--cs-radius-sm); transition: var(--cs-transition); display: inline-flex; align-items: center; gap: 8px; }
+  .hub-extras a:hover { border-color: var(--cs-accent); background: var(--cs-surface); }
+  .hub-extras a .arrow { color: var(--cs-accent); }
+
+  .hub-foot { font-size: 0.8rem; color: var(--cs-text-dim); padding: var(--cs-step-4) 0; text-align: center; font-family: var(--cs-font-mono); letter-spacing: 0.05em; }
+  .hub-foot a { color: var(--cs-accent); text-decoration: none; }
+</style>
+</head>
+<body data-module="hub">
+
+<header class="cs-topbar">
+  <a class="cs-brand" href="./index.html">claude-star · labs</a>
+  <span class="cs-crumb">Advanced Labs Hub</span>
+  <button class="cs-toc-toggle" aria-controls="cs-toc" aria-label="Toggle table of contents">☰</button>
+</header>
+
+<nav class="cs-toc" id="cs-toc" aria-hidden="true"></nav>
+
+<main class="cs-body">
+
+  <section class="hub-hero">
+    <div class="eyebrow">Claude Star Program · Advanced · hands-on</div>
+    <h1><span class="cs-gradient-text">Skills, MCP, Hooks, Subagents.</span><br>Build each one live.</h1>
+    <p class="sub">Four lab modules, half an hour each. Not reading — <em>doing</em>. You'll build a skill, plug in an MCP server, wire a hook, and turn a code-reviewer subagent loose, all in a throwaway sandbox. Follow the steps on screen; tick them off as you go.</p>
+    <a class="cta" href="./modules/01-skills.html">Start lab 01 — Skills <span>→</span></a>
+    <div class="meta"><span>4 labs</span><span>·</span><span>≈2 hours total</span><span>·</span><span>each one self-contained</span></div>
+  </section>
+
+  <section class="hub-section" id="labs">
+    <h2>The four labs <span class="phase">· build · run · maintain</span></h2>
+    <p class="lede">Every lab follows the same shape: a mental model, when to use it, how not to confuse it with its neighbours, the anatomy of the real thing, and a step-by-step build you run as the teacher talks. Do them in order — each contrast builds on the last.</p>
+    <div class="hub-grid" id="grid-labs"></div>
+  </section>
+
+  <section class="hub-extras">
+    <h2>Companion</h2>
+    <div class="extra-list">
+      <a href="https://github.com/yogibat/cc-lab" target="_blank" rel="noopener">📦 cc-lab sandbox repo <span class="arrow">→</span></a>
+      <a href="https://github.com/yogibat/cc-lab#quickstart" target="_blank" rel="noopener">⚡ Quickstart — clone &amp; run <span class="arrow">→</span></a>
+      <a href="https://docs.claude.com/en/docs/claude-code" target="_blank" rel="noopener">📚 Claude Code docs <span class="arrow">→</span></a>
+    </div>
+  </section>
+
+  <div class="hub-foot">
+    Progress saves in your browser. Run the labs in a throwaway clone — <code>git clone https://github.com/yogibat/cc-lab.git ~/cc-lab</code> — so nothing touches real work.
+    <br><a href="#" id="reset-progress">Reset my progress</a>
+  </div>
+
+</main>
+
+<footer class="cs-bottomnav">
+  <a class="cs-prev disabled">←</a>
+  <a class="cs-hub" href="./index.html">Labs Hub</a>
+  <a class="cs-next" href="./modules/01-skills.html">01 · Skills →</a>
+</footer>
+
+<script src="./shared/shell.js"></script>
+<script>
+  (function () {
+    const MODULES = window.ClaudeStar.MODULES;
+    const progress = window.ClaudeStar.getProgress();
+    const meta = {
+      '01-skills':    { ico: '🗂️', desc: "A recipe card Claude reads off the shelf. Build a commit-helper skill, invoke it, edit it live." },
+      '02-mcp':       { ico: '🔌', desc: "The power outlets that give Claude new tools. Plug in a real filesystem server and watch the mcp__ tools appear." },
+      '03-hooks':     { ico: '🛡️', desc: "Deterministic tripwires on Claude's actions. Wire a PreToolUse hook that logs commands and blocks rm -rf." },
+      '04-subagents': { ico: '🔍', desc: "A specialist coworker with its own desk. Build a code-reviewer subagent and delegate a real review to it." },
+    };
+    const grid = document.getElementById('grid-labs');
+    MODULES.forEach(m => {
+      const complete = !!progress[m.id];
+      const info = meta[m.id] || { ico: '·', desc: '' };
+      const card = document.createElement('a');
+      card.className = 'hub-card' + (complete ? ' cs-complete' : '');
+      card.href = `./modules/${m.id}.html`;
+      card.setAttribute('data-module-ref', m.id);
+      card.innerHTML = `
+        <div class="hub-card-head">
+          <span class="hub-card-num">${m.num}</span>
+          <span class="hub-card-dot" title="${complete ? 'Completed' : 'Not yet completed'}"></span>
+        </div>
+        <div class="ico">${info.ico}</div>
+        <h3>${m.title}</h3>
+        <p class="desc">${info.desc}</p>
+        <div class="hub-card-foot">
+          <span class="cs-badge scroll">hands-on</span>
+          <span class="min">≈${m.min} min</span>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    document.getElementById('reset-progress')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!confirm('Clear your lab progress ticks?')) return;
+      try {
+        localStorage.removeItem('cs.lab.progress');
+        Object.keys(localStorage).filter(k => k.startsWith('cs.lab.')).forEach(k => localStorage.removeItem(k));
+      } catch {}
+      location.reload();
+    });
+  })();
+</script>
+</body>
+</html>
